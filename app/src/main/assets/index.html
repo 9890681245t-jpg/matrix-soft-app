@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Matrix Soft Solution</title>
+  <!-- SheetJS for reading .xlsx and .xls files -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Barcode & QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+    }
+
+    /* Sticky Top Header */
+    .header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      padding: 14px 16px 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand h1 { font-size: 24px; font-weight: 800; letter-spacing: 0.3px; }
+    .brand p { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+    .company-box {
+      flex: 1;
+      min-width: 170px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 6px 12px;
+      line-height: 1.3;
+    }
+    .company-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .company-year {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #bfdbfe;
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.25);
+      color: #86efac;
+      white-space: nowrap;
+    }
+    .status-badge.warn { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+    .status-badge.err { background: rgba(220, 38, 38, 0.3); color: #fecaca; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      transition: transform 0.1s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: #3b82f6; }
+    .btn-success { background: #16a34a; }
+    .btn-light { background: #fff; color: var(--text); border: 1px solid var(--border); }
+
+    /* Top App Navigation Tabs (inside sticky header) */
+    .top-nav {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      max-width: 900px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .tnav-btn {
+      background: transparent;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.72);
+      cursor: pointer;
+      position: relative;
+      border-radius: 10px 10px 0 0;
+      transition: color 0.15s, background 0.15s;
+    }
+    .tnav-btn .ico { font-size: 17px; line-height: 1; }
+    .tnav-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+    .tnav-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .tnav-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 16%;
+      right: 16%;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: #60a5fa;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+
+    /* Views */
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    /* Setup Banner */
+    .setup-box {
+      background: #eff6ff;
+      border: 1.5px dashed #93c5fd;
+      border-radius: var(--radius);
+      padding: 11px 13px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #1e3a8a;
+      line-height: 1.5;
+    }
+    .setup-box strong { color: #0f172a; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+    @media (min-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+    .kpi-val { font-size: 19px; font-weight: 800; color: var(--text); }
+    .kpi.pending .kpi-val { color: var(--danger); }
+    .kpi.credit .kpi-val { color: var(--success); }
+    .kpi.debit .kpi-val { color: var(--primary); }
+
+    /* Search & Filter */
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .search-input {
+      flex: 1;
+      width: 100%;
+      padding: 10px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14.5px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .date-range-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+      color: #1e3a8a;
+    }
+    .date-range-summary {
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .date-range-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .date-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .date-input {
+      padding: 6px 9px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 12.5px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    .date-input:focus { border-color: var(--primary); }
+    .btn-clear-date {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-clear-date:active { transform: scale(0.97); }
+    .scan-btn {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1.5px solid #bfdbfe;
+      background: #eff6ff;
+      color: var(--primary-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .scan-btn:active { transform: scale(0.95); background: #dbeafe; }
+    .scanner-box {
+      width: 100%;
+      min-height: 240px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      margin-bottom: 12px;
+    }
+    .scanner-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .chips {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    select.chip {
+      background: #fff;
+      color: var(--text);
+      padding: 7px 11px;
+    }
+
+    /* Mobile Cards */
+    .cards { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-top {
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .party-name { font-size: 15.5px; font-weight: 800; color: var(--text); }
+    .party-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .card-nums {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 9px 6px;
+      text-align: center;
+      margin-bottom: 9px;
+    }
+    .card-nums.stock-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 6px;
+      margin-bottom: 0;
+    }
+    @media (min-width: 520px) {
+      .card-nums.stock-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+    .card-nums.sale-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 6px;
+      margin-bottom: 0;
+    }
+    @media (min-width: 520px) {
+      .card-nums.sale-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    .num-label { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .num-val { font-size: 14px; font-weight: 800; margin-top: 2px; word-break: break-word; }
+    .num-val.bal-due { color: var(--danger); }
+    .num-val.bal-ok { color: var(--success); }
+    .num-val.gst-val { color: var(--warning); }
+
+    .stock-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .stock-in { background: #dcfce7; color: #15803d; }
+    .stock-low { background: #fef3c7; color: #b45309; }
+    .stock-out { background: #fee2e2; color: #b91c1c; }
+
+    .card-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .card-actions a, .card-actions button {
+      text-align: center;
+      text-decoration: none;
+      padding: 9px 6px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .act-call { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe !important; }
+    .act-wa { background: #dcfce7; color: #15803d; border-color: #bbf7d0 !important; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 500;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .modal h3 { font-size: 17px; margin-bottom: 6px; }
+    .modal p { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 12px; }
+    .modal input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    .modal input:focus { border-color: var(--primary); }
+    .modal-btns { display: flex; gap: 8px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s;
+      z-index: 1000;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .empty {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--muted);
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-top">
+      <div class="brand">
+        <h1>Matrix Soft Solution</h1>
+        <p id="syncTime">शेवटचे अपडेट: —</p>
+      </div>
+      <div class="company-box" id="companyBox" title="Excel Account Sheet (G & H)">
+        <div class="company-name" id="companyNameDisplay"></div>
+        <div class="company-year" id="companyYearDisplay"></div>
+      </div>
+      <div id="statusBadge" class="status-badge warn">
+        <span class="dot"></span> Ready
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-primary" onclick="openLinkModal()">🔗 Dropbox लिंक जोडा</button>
+      <button class="btn btn-success" onclick="syncNow(false)">🔄 Live अपडेट</button>
+    </div>
+
+    <!-- Top Navigation Menu Tabs -->
+    <nav class="top-nav" aria-label="मुख्य मेनू">
+      <button class="tnav-btn active" id="navLedger" onclick="switchTab('ledger')">
+        <span class="ico">📒</span>
+        <span>लेजर (Ledger)</span>
+      </button>
+      <button class="tnav-btn" id="navStock" onclick="switchTab('stock')">
+        <span class="ico">📦</span>
+        <span>स्टॉक (Stock)</span>
+      </button>
+      <button class="tnav-btn" id="navSale" onclick="switchTab('sale')">
+        <span class="ico">🧾</span>
+        <span>सेल लेजर (Sale)</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="setup-box" id="setupBox">
+      <strong>💡 मोबाईलवर १ क्लिकमध्ये ऑटो-अपडेट:</strong> Dropbox मधील <code>Ledger.xlsx</code> ची <strong>Copy Link</strong> वरच्या <strong>🔗 Dropbox लिंक जोडा</strong> बटणावर एकदा पेस्ट करा. त्यातील <strong>लेजर (Account)</strong>, <strong>स्टॉक (Stock)</strong> आणि <strong>सेल लेजर (Sale Ledger)</strong> या तिन्ही शीट्स आपोआप अपडेट होतील!
+    </div>
+
+    <!-- LEDGER TAB VIEW -->
+    <section id="viewLedger" class="tab-view active">
+      <!-- Summary KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">एकूण खाती</div>
+          <div class="kpi-val" id="kpiCount">0</div>
+        </div>
+        <div class="kpi debit">
+          <div class="kpi-label">एकूण नावे (Debit)</div>
+          <div class="kpi-val" id="kpiDebit">₹0</div>
+        </div>
+        <div class="kpi credit">
+          <div class="kpi-label">एकूण जमा (Credit)</div>
+          <div class="kpi-val" id="kpiCredit">₹0</div>
+        </div>
+        <div class="kpi pending">
+          <div class="kpi-label">एकूण बाकी (Pending)</div>
+          <div class="kpi-val" id="kpiBalance">₹0</div>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="controls">
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 नाव, पत्ता किंवा मोबाईल नंबर शोधा..." oninput="renderCards()" />
+        <div class="chips">
+          <button class="chip active" data-filter="all" onclick="setFilter('all')">सर्व खाती (All)</button>
+          <button class="chip" data-filter="pending" onclick="setFilter('pending')">बाकी असलेले (Pending)</button>
+          <button class="chip" data-filter="paid" onclick="setFilter('paid')">जमा / पूर्ण (Cleared)</button>
+          <select id="balanceSortSelect" class="chip" onchange="applyBalanceSort(this.value)" aria-label="बाकी रक्कम क्रम">
+            <option value="all_bal" selected>बाकी: सर्व (All Balance)</option>
+            <option value="high_bal">मोठी बाकी (High → Low)</option>
+            <option value="low_bal">लहान बाकी (Low → High)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Party Cards -->
+      <div class="cards" id="cardsContainer"></div>
+    </section>
+
+    <!-- STOCK TAB VIEW -->
+    <section id="viewStock" class="tab-view">
+      <!-- Stock KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">एकूण वस्तू (Items)</div>
+          <div class="kpi-val" id="stockKpiItems">0</div>
+        </div>
+        <div class="kpi debit">
+          <div class="kpi-label">एकूण नग (Total Qty)</div>
+          <div class="kpi-val" id="stockKpiQty">0</div>
+        </div>
+        <div class="kpi credit">
+          <div class="kpi-label">उपलब्ध (In Stock)</div>
+          <div class="kpi-val" id="stockKpiAvailable">0</div>
+        </div>
+        <div class="kpi pending">
+          <div class="kpi-label">संपलेला / कमी स्टॉक</div>
+          <div class="kpi-val" id="stockKpiLow">0</div>
+        </div>
+      </div>
+
+      <!-- Stock Search & Filter -->
+      <div class="controls">
+                <div class="search-row">
+          <input type="text" id="stockSearchInput" class="search-input" placeholder="🔍 वस्तूचे नाव, कोड, GST% किंवा दर शोधा..." oninput="renderStock()" />
+          <button type="button" class="scan-btn" onclick="openBarcodeScanner()" title="बारकोड स्कॅन करा" aria-label="बारकोड स्कॅन करा">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <path d="M7 8v8"/>
+              <path d="M10.5 8v8"/>
+              <path d="M14 8v8"/>
+              <path d="M17 8v8"/>
+            </svg>
+          </button>
+        </div>
+        <div class="chips">
+          <button class="chip active" data-sfilter="all" onclick="setStockFilter('all')">सर्व वस्तू (All)</button>
+          <button class="chip" data-sfilter="instock" onclick="setStockFilter('instock')">उपलब्ध (In Stock)</button>
+          <button class="chip" data-sfilter="out" onclick="setStockFilter('out')">संपलेला (0 Qty)</button>
+          <select id="stockSortSelect" class="chip" onchange="applyStockSort(this.value)" aria-label="स्टॉक क्रम">
+            <option value="default" selected>क्रम: मूळ (Default)</option>
+            <option value="high_qty">जास्त स्टॉक (High → Low)</option>
+            <option value="low_qty">कमी स्टॉक (Low → High)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Stock Cards -->
+      <div class="cards" id="stockContainer"></div>
+    </section>
+
+    <!-- SALE LEDGER TAB VIEW -->
+    <section id="viewSale" class="tab-view">
+      <!-- Sale KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">एकूण बिल (Bills)</div>
+          <div class="kpi-val" id="saleKpiCount">0</div>
+        </div>
+        <div class="kpi debit">
+          <div class="kpi-label">एकूण सेल (Total Sale)</div>
+          <div class="kpi-val" id="saleKpiTotal">₹0</div>
+        </div>
+        <div class="kpi credit">
+          <div class="kpi-label">कॅश / ऑनलाईन सेल</div>
+          <div class="kpi-val" id="saleKpiCashOnline">₹0</div>
+        </div>
+        <div class="kpi pending">
+          <div class="kpi-label">क्रेडिट सेल (Credit)</div>
+          <div class="kpi-val" id="saleKpiCredit">₹0</div>
+        </div>
+      </div>
+
+      <!-- Sale Search & Filter -->
+      <div class="controls">
+        <div class="date-range-bar" id="saleDateRangeBanner">
+          <div class="date-range-summary">
+            <span>📅 कालावधी:</span>
+            <span id="saleDateRangeText">सर्व तारखा (All Dates)</span>
+          </div>
+          <div class="date-range-inputs">
+            <label class="date-field">
+              <span>From:</span>
+              <input type="date" id="saleFromDate" class="date-input" onchange="renderSales()" aria-label="From Date" />
+            </label>
+            <label class="date-field">
+              <span>To:</span>
+              <input type="date" id="saleToDate" class="date-input" onchange="renderSales()" aria-label="To Date" />
+            </label>
+            <button type="button" class="btn-clear-date" onclick="clearSaleDateRange()">रीसेट</button>
+          </div>
+        </div>
+        <input type="text" id="saleSearchInput" class="search-input" placeholder="🔍 बिल नंबर, तारीख किंवा कस्टमर नेम शोधा..." oninput="renderSales()" />
+        <div class="chips">
+          <button class="chip active" data-salefilter="all" onclick="setSaleFilter('all')">सर्व बिले (All)</button>
+          <button class="chip" data-salefilter="cash" onclick="setSaleFilter('cash')">कॅश सेल (Cash)</button>
+          <button class="chip" data-salefilter="credit" onclick="setSaleFilter('credit')">क्रेडिट सेल (Credit)</button>
+          <button class="chip" data-salefilter="online" onclick="setSaleFilter('online')">ऑनलाईन सेल (Online)</button>
+          <select id="saleSortSelect" class="chip" onchange="applySaleSort(this.value)" aria-label="सेल क्रम">
+            <option value="default" selected>क्रम: मूळ (Default)</option>
+            <option value="high_amt">मोठी रक्कम (High → Low)</option>
+            <option value="low_amt">लहान रक्कम (Low → High)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Sale Ledger Cards -->
+      <div class="cards" id="saleContainer"></div>
+    </section>
+  </main>
+
+  <!-- Dropbox Link Modal -->
+  <div class="modal-bg" id="linkModal" onclick="if(event.target===this) closeLinkModal()">
+    <div class="modal">
+      <h3>🔗 Dropbox Excel Link जोडा</h3>
+      <p>तुमच्या Dropbox मधील <strong>Ledger.xlsx</strong> फाईलची शेअर लिंक (Copy Link) खाली पेस्ट करा. ही लिंक एकदाच सेव्ह करावी लागेल.</p>
+      <input type="url" id="dropboxUrlInput" placeholder="https://www.dropbox.com/scl/fi/.../Ledger.xlsx?dl=0" />
+      <div class="modal-btns">
+        <button class="btn btn-light" onclick="closeLinkModal()">रद्द करा</button>
+        <button class="btn btn-primary" onclick="saveDropboxLink()">सेव्ह आणि सिंक करा</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- Barcode Scanner Modal -->
+  <div class="modal-bg" id="scannerModal" onclick="if(event.target===this) closeBarcodeScanner()">
+    <div class="modal">
+      <h3>📷 बारकोड स्कॅनर</h3>
+      <p class="scanner-note">कॅमेऱ्यासमोर वस्तूचा बारकोड धरा. स्कॅन होताच आयटम आपोआप सर्च होईल.</p>
+      <div id="qrReader" class="scanner-box"></div>
+      <div class="modal-btns">
+        <button type="button" class="btn btn-light" style="flex:1" onclick="closeBarcodeScanner()">बंद करा</button>
+        <button type="button" class="btn btn-primary" style="flex:1" onclick="clearStockSearchAndRescan()">सर्च क्लिअर करा</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_DATA = [
+      { name: "Demo Name", address: "—", mobile: "0", debit: 0, credit: 0, balance: 0 }
+    ];
+
+    const DEFAULT_STOCK = {
+      headers: ["Name", "Code", "Stock", "Purchase Rate", "Sale Rate", "GST%"],
+      nameHeader: "Name",
+      qtyHeader: "Stock",
+      gstHeader: "GST%",
+      rows: [
+        {
+          "Name": "Demo Item",
+          "Code": "0",
+          "Stock": "0",
+          "Purchase Rate": "0",
+          "Sale Rate": "0",
+          "GST%": "0%",
+          _name: "Demo Item",
+          _qty: 0
+        }
+      ]
+    };
+
+    const DEFAULT_SALE = [
+      {
+        billNo: "0",
+        date: "—",
+        customerName: "Demo Customer",
+        totalSale: 0,
+        cashSale: 0,
+        creditSale: 0,
+        onlineSale: 0
+      }
+    ];
+
+    const KEY_DATA    = "matrix_soft_data_v4";
+    const KEY_STOCK   = "matrix_soft_stock_v2";
+    const KEY_SALE    = "matrix_soft_sale_v1";
+    const KEY_COMPANY = "matrix_soft_company_v1";
+    const KEY_TIME    = "matrix_soft_time_v4";
+    const KEY_URL     = "matrix_soft_dropbox_url_v1";
+
+    let records = [];
+    let stockData = { headers: [], rows: [] };
+    let saleRecords = [];
+    let companyInfo = { name: "", year: "" };
+    let currentFilter = "all";
+    let balanceSortMode = "all_bal";
+    let currentStockFilter = "all";
+    let stockSortMode = "default";
+    let currentSaleFilter = "all";
+    let saleSortMode = "default";
+
+    function fmt(n) {
+      return "₹" + (Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function fmtQty(n) {
+      return (Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function fmtGst(val) {
+      if (val === null || val === undefined || String(val).trim() === "") return "0%";
+      const s = String(val).trim();
+      return s.includes("%") ? s : s + "%";
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    function setBadge(text, type = "ok") {
+      const b = document.getElementById("statusBadge");
+      b.className = "status-badge" + (type === "warn" ? " warn" : type === "err" ? " err" : "");
+      b.innerHTML = `<span class="dot"></span> ${text}`;
+    }
+
+    function renderCompanyInfo() {
+      const nameEl = document.getElementById("companyNameDisplay");
+      const yearEl = document.getElementById("companyYearDisplay");
+      const cName = (companyInfo && companyInfo.name !== undefined) ? String(companyInfo.name).trim() : "";
+      const cYear = (companyInfo && companyInfo.year !== undefined) ? String(companyInfo.year).trim() : "";
+      if (nameEl) nameEl.textContent = cName;
+      if (yearEl) yearEl.textContent = cYear;
+    }
+
+    function switchTab(tab) {
+      document.getElementById("viewLedger").classList.toggle("active", tab === "ledger");
+      document.getElementById("viewStock").classList.toggle("active", tab === "stock");
+      document.getElementById("viewSale").classList.toggle("active", tab === "sale");
+      document.getElementById("navLedger").classList.toggle("active", tab === "ledger");
+      document.getElementById("navStock").classList.toggle("active", tab === "stock");
+      document.getElementById("navSale").classList.toggle("active", tab === "sale");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function normalizeDropboxUrl(url) {
+      if (!url) return "";
+      let u = url.trim();
+      u = u.replace("www.dropbox.com", "dl.dropboxusercontent.com");
+      if (u.includes("dl=0")) {
+        u = u.replace("dl=0", "dl=1");
+      } else if (!u.includes("dl=1") && !u.includes("raw=1")) {
+        u += (u.includes("?") ? "&" : "?") + "dl=1";
+      }
+      return u;
+    }
+
+    function normalizeNum(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return isFinite(val) ? val : 0;
+      let s = String(val).trim();
+      const isNeg = /^\(.*\)$/.test(s);
+      s = s.replace(/[₹$,%\s()]/g, "").replace(/,/g, "");
+      const num = parseFloat(s);
+      if (isNaN(num)) return 0;
+      return isNeg ? -Math.abs(num) : num;
+    }
+
+    function detectHeaderRow(rows2D, keywords) {
+      let bestRow = 0;
+      let bestScore = -1;
+      const limit = Math.min(rows2D.length, 10);
+      for (let i = 0; i < limit; i++) {
+        const row = rows2D[i] || [];
+        let score = 0;
+        for (const cell of row) {
+          const low = String(cell || "").toLowerCase().trim();
+          if (!low) continue;
+          if (keywords.some(k => low.includes(k))) score += 2;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestRow = i;
+        }
+      }
+      return bestRow;
+    }
+
+    function parseStockSheet(wb) {
+      // Find worksheet named "Stock" (case-insensitive)
+      const stockSheetName = wb.SheetNames.find(n => n.trim().toLowerCase() === "stock")
+                          || wb.SheetNames.find(n => n.trim().toLowerCase().includes("stock"));
+      if (!stockSheetName) return false;
+
+      const sheet = wb.Sheets[stockSheetName];
+      const rows2D = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+      const nonEmpty = rows2D.filter(r => r && r.some(c => String(c || "").trim() !== ""));
+      if (nonEmpty.length < 2) return false;
+
+      const stockKeywords = ["item", "product", "name", "stock", "qty", "quantity", "rate", "purchase", "sale", "price", "mrp", "gst", "tax", "code", "barcode", "वस्तू", "नाव", "नग", "स्टॉक", "दर", "जीएसटी"];
+      const headerIdx = detectHeaderRow(rows2D, stockKeywords);
+      const rawHeaders = (rows2D[headerIdx] || []).map((h, i) => {
+        const clean = String(h || "").trim();
+        return clean || `Col ${i + 1}`;
+      });
+
+      // Always keep columns with real headers (even if values are temporarily blank, e.g. GST%)
+      const activeCols = [];
+      for (let c = 0; c < rawHeaders.length; c++) {
+        const hasHeader = !/^Col \d+$/.test(rawHeaders[c]);
+        const hasData = rows2D.slice(headerIdx + 1).some(r => String(r?.[c] ?? "").trim() !== "");
+        if (hasHeader || hasData) activeCols.push(c);
+      }
+
+      const headers = activeCols.map(c => rawHeaders[c]);
+      const headersLower = headers.map(h => h.toLowerCase());
+
+      // Detect primary Name, Qty, and GST% columns dynamically
+      let nameCol = headersLower.findIndex(h => ["item", "product", "material", "particular", "name", "वस्तू", "नाव"].some(k => h.includes(k)));
+      if (nameCol === -1) nameCol = 0;
+
+      let qtyCol = headersLower.findIndex(h => ["qty", "quantity", "stock", "closing", "balance", "available", "नग", "स्टॉक", "संख्या", "शिल्लक"].some(k => h.includes(k)));
+      if (qtyCol === -1 && headers.length > 1) {
+        for (let i = 0; i < headers.length; i++) {
+          if (i === nameCol) continue;
+          const hasNum = rows2D.slice(headerIdx + 1, headerIdx + 10).some(r => normalizeNum(r?.[activeCols[i]]) !== 0);
+          if (hasNum) { qtyCol = i; break; }
+        }
+      }
+
+      const gstCol = headersLower.findIndex(h => h.includes("gst") || h.includes("tax") || h.includes("जीएसटी"));
+
+      const parsedRows = [];
+      for (let i = headerIdx + 1; i < rows2D.length; i++) {
+        const r = rows2D[i];
+        if (!r || r.every(c => String(c || "").trim() === "")) continue;
+
+        const firstVal = String(r[activeCols[nameCol]] ?? "").trim();
+        const lowFirst = firstVal.toLowerCase();
+        if (lowFirst === "total" || lowFirst === "एकूण" || lowFirst === "grand total") continue;
+
+        const obj = {
+          _name: firstVal || "—",
+          _qty: qtyCol !== -1 ? normalizeNum(r[activeCols[qtyCol]]) : 0,
+          _hasQtyCol: qtyCol !== -1
+        };
+        activeCols.forEach((colIdx, idx) => {
+          obj[headers[idx]] = String(r[colIdx] ?? "").trim();
+        });
+        parsedRows.push(obj);
+      }
+
+      stockData = {
+        headers,
+        nameHeader: headers[nameCol],
+        qtyHeader: qtyCol !== -1 ? headers[qtyCol] : null,
+        gstHeader: gstCol !== -1 ? headers[gstCol] : null,
+        rows: parsedRows
+      };
+      localStorage.setItem(KEY_STOCK, JSON.stringify(stockData));
+      return true;
+    }
+
+    function parseSaleLedgerSheet(wb) {
+      const saleSheetName = wb.SheetNames.find(n => {
+        const low = n.trim().toLowerCase();
+        return low === "sale ledger" || low === "sales ledger" || low === "sale" || low.includes("sale");
+      });
+      if (!saleSheetName) return false;
+
+      const sheet = wb.Sheets[saleSheetName];
+      const rows2D = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+      const nonEmpty = rows2D.filter(r => r && r.some(c => String(c || "").trim() !== ""));
+      if (nonEmpty.length < 2) return false;
+
+      const saleKeywords = ["bill", "date", "customer", "total", "sale", "cash", "credit", "online", "बिल", "तारीख", "कस्टमर", "कॅश", "क्रेडिट", "ऑनलाईन"];
+      const headerIdx = detectHeaderRow(rows2D, saleKeywords);
+      const rawHeaders = (rows2D[headerIdx] || []).map(h => String(h || "").trim());
+      const headersLower = rawHeaders.map(h => h.toLowerCase());
+
+      const findIdx = (patterns, fallbackIdx, excludePatterns = []) => {
+        for (let i = 0; i < headersLower.length; i++) {
+          const h = headersLower[i];
+          if (!h) continue;
+          if (excludePatterns.some(ex => h.includes(ex))) continue;
+          if (patterns.some(p => h === p || h.includes(p))) return i;
+        }
+        return fallbackIdx;
+      };
+
+      const idxBillNo   = findIdx(["bill no", "bill", "invoice", "बिल नंबर", "बिल"], 0, ["date", "amt", "total"]);
+      const idxDate     = findIdx(["bill date", "date", "तारीख", "दिनांक"], 1);
+      const idxCustomer = findIdx(["customer name", "customer", "party", "client", "name", "कस्टमर", "ग्राहक", "नाव"], 2);
+      const idxTotal    = findIdx(["total sale amt", "total sale", "total amt", "total", "net amt", "टोटल सेल", "एकूण"], 3, ["cash", "credit", "online"]);
+      const idxCash     = findIdx(["cash sale", "cash", "कॅश"], 4);
+      const idxCredit   = findIdx(["credit sale", "credit", "उधार", "क्रेडिट"], 5);
+      const idxOnline   = findIdx(["online sale", "online", "upi", "bank", "ऑनलाईन"], 6);
+
+      const parsed = [];
+      for (let i = headerIdx + 1; i < rows2D.length; i++) {
+        const r = rows2D[i];
+        if (!r || r.every(c => String(c || "").trim() === "")) continue;
+
+        const billNo = String(r[idxBillNo] ?? "").trim();
+        const date   = String(r[idxDate] ?? "").trim();
+        const customerName = String(r[idxCustomer] ?? "").trim();
+        const lowCust = customerName.toLowerCase();
+        if (lowCust === "total" || lowCust === "एकूण" || lowCust === "grand total") continue;
+
+        const totalSale  = normalizeNum(r[idxTotal]);
+        const cashSale   = normalizeNum(r[idxCash]);
+        const creditSale = normalizeNum(r[idxCredit]);
+        const onlineSale = normalizeNum(r[idxOnline]);
+
+        if (billNo || date || customerName || totalSale || cashSale || creditSale || onlineSale) {
+          parsed.push({ billNo, date, customerName, totalSale, cashSale, creditSale, onlineSale });
+        }
+      }
+
+      if (parsed.length) {
+        saleRecords = parsed;
+        localStorage.setItem(KEY_SALE, JSON.stringify(saleRecords));
+        return true;
+      }
+      return false;
+    }
+
+    function parseExcelBuffer(buf) {
+      const wb = XLSX.read(buf, { type: "array", cellDates: true });
+
+      // 1. Parse Account / Ledger sheet (first non-Stock, non-Sale sheet)
+      let ledgerSheet = null;
+      let rows2D = [];
+      for (const sName of wb.SheetNames) {
+        const lowS = sName.trim().toLowerCase();
+        if (lowS === "stock" || lowS.includes("sale")) continue;
+        const candidate = wb.Sheets[sName];
+        const candidateRows = XLSX.utils.sheet_to_json(candidate, { header: 1, defval: "", raw: false });
+        const nonEmpty = candidateRows.filter(r => r && r.some(c => String(c || "").trim() !== ""));
+        if (nonEmpty.length >= 2) {
+          ledgerSheet = candidate;
+          rows2D = candidateRows;
+          break;
+        }
+      }
+
+      // Extract Company Name (Col G -> index 6) & Year (Col H -> index 7) from Account sheet
+      if (ledgerSheet) {
+        let foundName = "";
+        let foundYear = "";
+        for (let r = 0; r < rows2D.length; r++) {
+          const row = rows2D[r] || [];
+          const gVal = String(row[6] ?? "").trim();
+          const hVal = String(row[7] ?? "").trim();
+          if (!foundName && gVal) foundName = gVal;
+          if (!foundYear && hVal) foundYear = hVal;
+          if (foundName && foundYear) break;
+        }
+        companyInfo = {
+          name: foundName,
+          year: foundYear
+        };
+        localStorage.setItem(KEY_COMPANY, JSON.stringify(companyInfo));
+        renderCompanyInfo();
+      }
+
+      let ledgerOk = false;
+      if (ledgerSheet && rows2D.length >= 2) {
+        const ledgerKeywords = ["name", "party", "customer", "नाव", "debit", "डेबिट", "नावे", "credit", "जमा", "balance", "बाकी", "mobile", "मोबाईल"];
+        const headerIdx = detectHeaderRow(rows2D, ledgerKeywords);
+        const rawHeaders = (rows2D[headerIdx] || []).map(h => String(h || "").trim());
+        const headersLower = rawHeaders.map(h => h.toLowerCase());
+
+        const findIdx = (patterns, fallbackIdx, excludePatterns = []) => {
+          for (let i = 0; i < headersLower.length; i++) {
+            const h = headersLower[i];
+            if (!h) continue;
+            if (excludePatterns.some(ex => h.includes(ex))) continue;
+            if (patterns.some(p => h === p || h.includes(p))) return i;
+          }
+          for (let i = 0; i < headersLower.length; i++) {
+            const clean = headersLower[i].replace(/[^a-z0-9]/g, "");
+            if (!clean) continue;
+            if (excludePatterns.some(ex => clean.includes(ex))) continue;
+            if (patterns.some(p => clean === p.replace(/[^a-z0-9]/g, "") || clean.includes(p.replace(/[^a-z0-9]/g, "")))) return i;
+          }
+          return fallbackIdx;
+        };
+
+        const idxName    = findIdx(["name", "party", "customer", "client", "नाव"], 0);
+        const idxAddress = findIdx(["address", "city", "area", "location", "पत्ता"], 1);
+        const idxMobile  = findIdx(["mobile", "phone", "contact", "mob", "मोबाईल"], 2);
+        let idxDebit     = findIdx(["debit", "डेबिट", "नावे", "dr", "debit rs", "debit rupees", "debit amt", "debit amount"], 3, ["credit", "जमा", "cr"]);
+        if (rows2D.length > headerIdx + 1) {
+          const sampleD = rows2D.slice(headerIdx + 1, headerIdx + 10).map(row => normalizeNum(row?.[3]));
+          const hasD = sampleD.some(v => v !== 0);
+          const sampleFound = rows2D.slice(headerIdx + 1, headerIdx + 10).map(row => normalizeNum(row?.[idxDebit]));
+          const hasFound = sampleFound.some(v => v !== 0);
+          if (!hasFound && hasD) idxDebit = 3;
+        }
+        const idxCredit  = findIdx(["credit", "क्रेडिट", "जमा", "cr", "paid", "recv", "received"], 4, ["debit", "डेबिट", "नावे"]);
+        const idxBal     = findIdx(["balance", "pending", "due", "बाकी", "शिल्लक"], 5);
+
+        const parsed = [];
+        for (let i = headerIdx + 1; i < rows2D.length; i++) {
+          const r = rows2D[i];
+          if (!r || r.every(c => String(c || "").trim() === "")) continue;
+          const name = String(r[idxName] ?? "").trim();
+          const lowerName = name.toLowerCase();
+          if (lowerName === "total" || lowerName === "एकूण" || lowerName === "grand total") continue;
+
+          const address = String(r[idxAddress] ?? "").trim();
+          const mobile  = String(r[idxMobile] ?? "").trim();
+          const debit   = normalizeNum(r[idxDebit]);
+          const credit  = normalizeNum(r[idxCredit]);
+          const balRaw  = r[idxBal];
+          const balance = (balRaw !== undefined && balRaw !== null && String(balRaw).trim() !== "")
+                          ? normalizeNum(balRaw)
+                          : (debit - credit);
+
+          if (name || debit || credit || balance) {
+            parsed.push({ name, address, mobile, debit, credit, balance });
+          }
+        }
+
+        if (parsed.length) {
+          records = parsed;
+          localStorage.setItem(KEY_DATA, JSON.stringify(records));
+          ledgerOk = true;
+        }
+      }
+
+      // 2. Parse Stock sheet
+      const stockOk = parseStockSheet(wb);
+
+      // 3. Parse Sale Ledger sheet
+      const saleOk = parseSaleLedgerSheet(wb);
+
+      if (ledgerOk || stockOk || saleOk) {
+        const now = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        localStorage.setItem(KEY_TIME, now);
+        document.getElementById("syncTime").textContent = "शेवटचे अपडेट: " + now;
+        if (saleOk) {
+          syncSaleDateInputsFromData(true);
+        } else {
+          syncSaleDateInputsFromData(false);
+        }
+        renderCards();
+        renderStock();
+        renderSales();
+        return true;
+      }
+      return false;
+    }
+
+    async function syncFromUrl(url, silent = false) {
+      const directUrl = normalizeDropboxUrl(url);
+      if (!directUrl) return false;
+      try {
+        setBadge("Syncing...", "warn");
+        const sep = directUrl.includes("?") ? "&" : "?";
+        const res = await fetch(`${directUrl}${sep}t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const buf = await res.arrayBuffer();
+        if (parseExcelBuffer(buf)) {
+          setBadge("Live Synced", "ok");
+          document.getElementById("setupBox").style.display = "none";
+          if (!silent) showToast("✅ Ledger, Stock व Sale Ledger अपडेट झाले!");
+          return true;
+        }
+      } catch (err) {
+        setBadge("Sync Error", "err");
+        if (!silent) showToast("लिंक लोड झाली नाही. इंटरनेट तपासा किंवा लिंक पुन्हा कॉपी करा.");
+      }
+      return false;
+    }
+
+    async function syncNow(silent = false) {
+      const savedUrl = localStorage.getItem(KEY_URL);
+      if (savedUrl) {
+        await syncFromUrl(savedUrl, silent);
+      } else if (location.protocol !== "file:") {
+        try {
+          const res = await fetch(`./Ledger.xlsx?t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) {
+            const buf = await res.arrayBuffer();
+            if (parseExcelBuffer(buf)) {
+              setBadge("Live Synced", "ok");
+              if (!silent) showToast("✅ फाईल अपडेट झाली!");
+              return;
+            }
+          }
+        } catch (e) {}
+        if (!silent) openLinkModal();
+      } else {
+        if (!silent) openLinkModal();
+      }
+    }
+
+    function openLinkModal() {
+      document.getElementById("dropboxUrlInput").value = localStorage.getItem(KEY_URL) || "";
+      document.getElementById("linkModal").classList.add("open");
+    }
+    function closeLinkModal() {
+      document.getElementById("linkModal").classList.remove("open");
+    }
+    async function saveDropboxLink() {
+      const url = document.getElementById("dropboxUrlInput").value.trim();
+      if (!url) {
+        showToast("कृपया Dropbox लिंक पेस्ट करा.");
+        return;
+      }
+      localStorage.setItem(KEY_URL, url);
+      closeLinkModal();
+      await syncFromUrl(url, false);
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("active", c.dataset.filter === f));
+      renderCards();
+    }
+
+    function applyBalanceSort(mode) {
+      balanceSortMode = mode;
+      renderCards();
+    }
+
+    function setStockFilter(f) {
+      currentStockFilter = f;
+      document.querySelectorAll(".chip[data-sfilter]").forEach(c => c.classList.toggle("active", c.dataset.sfilter === f));
+      renderStock();
+    }
+
+    function applyStockSort(mode) {
+      stockSortMode = mode;
+      renderStock();
+    }
+
+    function sendWa(r) {
+      const digits = (r.mobile || "").replace(/\D/g, "");
+      if (!digits) return showToast("मोबाईल नंबर उपलब्ध नाही.");
+      const phone = digits.length === 10 ? "91" + digits : digits;
+      const senderCompany = (companyInfo && companyInfo.name) ? String(companyInfo.name).trim() : "";
+      const headerLine = senderCompany ? `*${senderCompany}*\n` : "";
+      const msg = `${headerLine}नमस्कार ${r.name} जी,\nतुमच्या खात्याचा तपशील खालीलप्रमाणे आहे:\n• एकूण नावे (Debit): ${fmt(r.debit)}\n• एकूण जमा (Credit): ${fmt(r.credit)}\n• बाकी रक्कम (Pending): ${fmt(r.balance)}\nकृपया लवकरात लवकर बाकी रक्कम जमा करावी. धन्यवाद!`;
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    function renderCards() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      let tDebit = 0, tCredit = 0, tBal = 0;
+      records.forEach(r => {
+        tDebit += r.debit;
+        tCredit += r.credit;
+        tBal += r.balance;
+      });
+      document.getElementById("kpiCount").textContent = records.length;
+      document.getElementById("kpiDebit").textContent = fmt(tDebit);
+      document.getElementById("kpiCredit").textContent = fmt(tCredit);
+      document.getElementById("kpiBalance").textContent = fmt(tBal);
+
+      const list = records.filter(r => {
+        if (currentFilter === "pending" && r.balance <= 0) return false;
+        if (currentFilter === "paid" && r.balance > 0) return false;
+        if (q && !`${r.name} ${r.address} ${r.mobile}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (balanceSortMode === "high_bal") {
+        list.sort((a, b) => b.balance - a.balance);
+      } else if (balanceSortMode === "low_bal") {
+        list.sort((a, b) => a.balance - b.balance);
+      }
+
+      const box = document.getElementById("cardsContainer");
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">कोणताही डेटा आढळला नाही.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(r => {
+        const isDue = r.balance > 0;
+        const phoneDigits = (r.mobile || "").replace(/\D/g, "");
+        const safeJson = JSON.stringify(r).replace(/'/g, "&#39;");
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <div class="party-name">${r.name || "—"}</div>
+                <div class="party-meta">📍 ${r.address || "—"} &nbsp;•&nbsp; 📱 ${r.mobile || "—"}</div>
+              </div>
+            </div>
+            <div class="card-nums">
+              <div>
+                <div class="num-label">नावे (Debit Rs)</div>
+                <div class="num-val" style="color:var(--primary)">${fmt(r.debit)}</div>
+              </div>
+              <div>
+                <div class="num-label">जमा (Credit Rs)</div>
+                <div class="num-val">${fmt(r.credit)}</div>
+              </div>
+              <div>
+                <div class="num-label">बाकी (Balance)</div>
+                <div class="num-val ${isDue ? 'bal-due' : 'bal-ok'}">${fmt(r.balance)}</div>
+              </div>
+            </div>
+            <div class="card-actions">
+              ${phoneDigits ? `<a class="act-call" href="tel:${phoneDigits}">📞 कॉल</a>` : `<button class="act-call" onclick="showToast('मोबाईल नंबर उपलब्ध नाही.')">📞 कॉल</button>`}
+              <button class="act-wa" onclick='sendWa(${safeJson})'>💬 WhatsApp</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderStock() {
+      const q = document.getElementById("stockSearchInput").value.trim().toLowerCase();
+      const rows = stockData.rows || [];
+      const headers = stockData.headers || [];
+
+      let totalQty = 0, inStock = 0, outOrLow = 0;
+      rows.forEach(r => {
+        const qVal = Number(r._qty) || 0;
+        totalQty += qVal;
+        if (qVal > 0) inStock++;
+        else outOrLow++;
+      });
+
+      document.getElementById("stockKpiItems").textContent = rows.length;
+      document.getElementById("stockKpiQty").textContent = fmtQty(totalQty);
+      document.getElementById("stockKpiAvailable").textContent = inStock;
+      document.getElementById("stockKpiLow").textContent = outOrLow;
+
+      const filtered = rows.filter(r => {
+        const qVal = Number(r._qty) || 0;
+        if (currentStockFilter === "instock" && qVal <= 0) return false;
+        if (currentStockFilter === "out" && qVal > 0) return false;
+        if (q) {
+          const allText = headers.map(h => r[h] || "").join(" ").toLowerCase();
+          if (!allText.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (stockSortMode === "high_qty") {
+        filtered.sort((a, b) => (Number(b._qty) || 0) - (Number(a._qty) || 0));
+      } else if (stockSortMode === "low_qty") {
+        filtered.sort((a, b) => (Number(a._qty) || 0) - (Number(b._qty) || 0));
+      }
+
+      const box = document.getElementById("stockContainer");
+      if (!filtered.length) {
+        box.innerHTML = `<div class="empty">कोणताही स्टॉक डेटा आढळला नाही.<br><small>Dropbox मधील Ledger.xlsx मध्ये "Stock" नावाचे शीट तपासा आणि Live अपडेट करा.</small></div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(r => {
+        const qVal = Number(r._qty) || 0;
+        const badgeClass = qVal <= 0 ? "stock-out" : qVal <= 5 ? "stock-low" : "stock-in";
+        const badgeText = qVal <= 0 ? "Out of Stock" : qVal <= 5 ? "Low Stock" : "In Stock";
+
+        // Display all other columns (including Code, Stock, Purchase Rate, Sale Rate, GST%)
+        const detailHeaders = headers.filter(h => h !== stockData.nameHeader);
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div class="party-name">${r._name || "—"}</div>
+              ${stockData.qtyHeader ? `<span class="stock-pill ${badgeClass}">${badgeText}</span>` : ""}
+            </div>
+            <div class="card-nums stock-grid">
+              ${detailHeaders.map(h => {
+                const isQty = h === stockData.qtyHeader;
+                const isGst = h === stockData.gstHeader || h.toLowerCase().includes("gst");
+                const isRate = h.toLowerCase().includes("rate") || h.toLowerCase().includes("price");
+                let displayVal = r[h] || "0";
+                if (isGst) displayVal = fmtGst(r[h]);
+                else if (isRate && r[h] !== "" && !String(r[h]).includes("₹")) displayVal = fmt(normalizeNum(r[h]));
+                const valClass = isQty ? (qVal <= 0 ? 'bal-due' : 'bal-ok') : (isGst ? 'gst-val' : '');
+                return `
+                  <div>
+                    <div class="num-label">${h}</div>
+                    <div class="num-val ${valClass}">${displayVal}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+        function setSaleFilter(f) {
+      currentSaleFilter = f;
+      document.querySelectorAll(".chip[data-salefilter]").forEach(c => c.classList.toggle("active", c.dataset.salefilter === f));
+      renderSales();
+    }
+
+    function applySaleSort(mode) {
+      saleSortMode = mode;
+      renderSales();
+    }
+
+    function parseSaleDateToTs(dateStr) {
+      if (!dateStr) return null;
+      const s = String(dateStr).trim();
+      if (!s || s === "—") return null;
+
+      // YYYY-MM-DD or YYYY/MM/DD
+      let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (m) {
+        const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return isNaN(dt.getTime()) ? null : dt.getTime();
+      }
+
+      // DD-MM-YYYY or DD/MM/YYYY
+      m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+      if (m) {
+        let yr = Number(m[3]);
+        if (yr < 100) yr += 2000;
+        const dt = new Date(yr, Number(m[2]) - 1, Number(m[1]));
+        return isNaN(dt.getTime()) ? null : dt.getTime();
+      }
+
+      const parsed = Date.parse(s);
+      if (!isNaN(parsed)) {
+        const d = new Date(parsed);
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      }
+      return null;
+    }
+
+    function isoInputToTs(isoStr) {
+      if (!isoStr) return null;
+      const m = isoStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+    }
+
+    function formatDisplayDate(ts) {
+      if (ts === null || ts === undefined || isNaN(ts)) return "—";
+      const d = new Date(ts);
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function tsToIsoInput(ts) {
+      if (ts === null || ts === undefined || isNaN(ts)) return "";
+      const d = new Date(ts);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getSaleDateBounds() {
+      const validTs = saleRecords
+        .map(s => parseSaleDateToTs(s.date))
+        .filter(ts => ts !== null)
+        .sort((a, b) => a - b);
+      if (validTs.length === 0) return { minTs: null, maxTs: null };
+      return { minTs: validTs[0], maxTs: validTs[validTs.length - 1] };
+    }
+
+    function syncSaleDateInputsFromData(force = false) {
+      const fromEl = document.getElementById("saleFromDate");
+      const toEl = document.getElementById("saleToDate");
+      if (!fromEl || !toEl) return;
+
+      const { minTs, maxTs } = getSaleDateBounds();
+      if (minTs !== null && maxTs !== null) {
+        if (force || !fromEl.value) fromEl.value = tsToIsoInput(minTs);
+        if (force || !toEl.value) toEl.value = tsToIsoInput(maxTs);
+      } else {
+        // Fallback to today's date if no valid transaction date exists yet (keeps inputs non-blank)
+        const todayIso = tsToIsoInput(Date.now());
+        if (force || !fromEl.value) fromEl.value = todayIso;
+        if (force || !toEl.value) toEl.value = todayIso;
+      }
+    }
+
+    function clearSaleDateRange() {
+      syncSaleDateInputsFromData(true);
+      renderSales();
+    }
+
+    function renderSales() {
+      const q = document.getElementById("saleSearchInput").value.trim().toLowerCase();
+      syncSaleDateInputsFromData(false);
+      const fromIso = document.getElementById("saleFromDate").value;
+      const toIso = document.getElementById("saleToDate").value;
+      const fromTs = isoInputToTs(fromIso);
+      const toTs = isoInputToTs(toIso);
+
+      const list = saleRecords.filter(s => {
+        if (currentSaleFilter === "cash" && (Number(s.cashSale) || 0) <= 0) return false;
+        if (currentSaleFilter === "credit" && (Number(s.creditSale) || 0) <= 0) return false;
+        if (currentSaleFilter === "online" && (Number(s.onlineSale) || 0) <= 0) return false;
+        if (q && !`${s.billNo} ${s.date} ${s.customerName}`.toLowerCase().includes(q)) return false;
+
+        if (fromTs !== null || toTs !== null) {
+          const rowTs = parseSaleDateToTs(s.date);
+          if (rowTs === null) return false;
+          if (fromTs !== null && rowTs < fromTs) return false;
+          if (toTs !== null && rowTs > toTs) return false;
+        }
+        return true;
+      });
+
+      if (saleSortMode === "high_amt") {
+        list.sort((a, b) => (Number(b.totalSale) || 0) - (Number(a.totalSale) || 0));
+      } else if (saleSortMode === "low_amt") {
+        list.sort((a, b) => (Number(a.totalSale) || 0) - (Number(b.totalSale) || 0));
+      }
+
+      // Update From Date to Date banner text based on selected range or actual data dates
+      const rangeTextEl = document.getElementById("saleDateRangeText");
+      if (fromTs !== null || toTs !== null) {
+        const fromLabel = fromTs !== null ? formatDisplayDate(fromTs) : "सुरुवात";
+        const toLabel = toTs !== null ? formatDisplayDate(toTs) : "आजपर्यंत";
+        rangeTextEl.textContent = `${fromLabel} ते ${toLabel} (From ${fromLabel} to ${toLabel})`;
+      } else {
+        const validTs = saleRecords
+          .map(s => parseSaleDateToTs(s.date))
+          .filter(ts => ts !== null)
+          .sort((a, b) => a - b);
+        if (validTs.length > 0) {
+          const minLbl = formatDisplayDate(validTs[0]);
+          const maxLbl = formatDisplayDate(validTs[validTs.length - 1]);
+          rangeTextEl.textContent = `${minLbl} ते ${maxLbl} (From ${minLbl} to ${maxLbl})`;
+        } else {
+          rangeTextEl.textContent = "सर्व तारखा (All Dates)";
+        }
+      }
+
+      let tTotal = 0, tCash = 0, tCredit = 0, tOnline = 0;
+      list.forEach(s => {
+        tTotal += Number(s.totalSale) || 0;
+        tCash += Number(s.cashSale) || 0;
+        tCredit += Number(s.creditSale) || 0;
+        tOnline += Number(s.onlineSale) || 0;
+      });
+
+      document.getElementById("saleKpiCount").textContent = list.length;
+      document.getElementById("saleKpiTotal").textContent = fmt(tTotal);
+      document.getElementById("saleKpiCashOnline").textContent = fmt(tCash + tOnline);
+      document.getElementById("saleKpiCredit").textContent = fmt(tCredit);
+
+      const box = document.getElementById("saleContainer");
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">निवडलेल्या तारीख रेंजमध्ये कोणताही सेल लेजर डेटा आढळला नाही.<br><small>From / To तारीख तपासा किंवा रीसेट करा.</small></div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(s => `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <div class="party-name">${s.customerName || "—"}</div>
+              <div class="party-meta">🧾 बिल क्र.: <strong>${s.billNo || "—"}</strong> &nbsp;•&nbsp; 📅 ${s.date || "—"}</div>
+            </div>
+          </div>
+          <div class="card-nums sale-grid">
+            <div>
+              <div class="num-label">Total Sale Amt</div>
+              <div class="num-val" style="color:var(--primary)">${fmt(s.totalSale)}</div>
+            </div>
+            <div>
+              <div class="num-label">Cash Sale</div>
+              <div class="num-val bal-ok">${fmt(s.cashSale)}</div>
+            </div>
+            <div>
+              <div class="num-label">Credit Sale</div>
+              <div class="num-val ${(Number(s.creditSale) || 0) > 0 ? 'bal-due' : ''}">${fmt(s.creditSale)}</div>
+            </div>
+            <div>
+              <div class="num-label">Online Sale</div>
+              <div class="num-val" style="color:#0284c7">${fmt(s.onlineSale)}</div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Barcode Scanner State (Multi-Fallback: HTTPS Camera + Photo File Fallback)
+    let html5QrCode = null;
+    let isScannerRunning = false;
+
+    function handleScannedCode(decodedText) {
+      const code = String(decodedText || "").trim();
+      if (!code) return;
+      document.getElementById("stockSearchInput").value = code;
+      renderStock();
+      showToast("📦 बारकोड स्कॅन झाला: " + code);
+      closeBarcodeScanner();
+    }
+
+    function showScannerFallback(reasonMsg) {
+      const reader = document.getElementById("qrReader");
+      reader.innerHTML = `
+        <div style="padding:18px;color:#fff;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;min-height:220px;">
+          <div style="font-size:13px;color:#fde68a;line-height:1.5;">${reasonMsg}</div>
+          <label class="btn btn-success" style="cursor:pointer;padding:9px 14px;">
+            📸 कॅमेऱ्याने फोटो घेऊन स्कॅन करा
+            <input type="file" accept="image/*" capture="environment" onchange="scanBarcodeFromFile(this)" style="display:none;" />
+          </label>
+        </div>
+      `;
+    }
+
+    async function scanBarcodeFromFile(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      if (typeof Html5Qrcode === "undefined") {
+        showToast("स्कॅनर लायब्ररी लोड झाली नाही.");
+        return;
+      }
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("qrReader");
+        const decodedText = await html5QrCode.scanFile(file, true);
+        handleScannedCode(decodedText);
+      } catch (err) {
+        showToast("फोटोमधून बारकोड वाचता आला नाही. पुन्हा प्रयत्न करा.");
+      } finally {
+        input.value = "";
+      }
+    }
+
+    async function openBarcodeScanner() {
+      const modal = document.getElementById("scannerModal");
+      modal.classList.add("open");
+      document.getElementById("qrReader").innerHTML = "";
+
+      const isSecure = window.isSecureContext || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      if (!isSecure || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showScannerFallback("ब्राउझरमध्ये थेट कॅमेरा उघडण्यासाठी <strong>HTTPS</strong> आवश्यक आहे (सध्या <code>" + (location.protocol || "file:") + "</code>). खालील पर्यायाने फोटो घेऊन स्कॅन करू शकता.");
+        return;
+      }
+
+      if (typeof Html5Qrcode === "undefined") {
+        showScannerFallback("स्कॅनर लायब्ररी लोड झाली नाही. इंटरनेट तपासा किंवा फोटो घेऊन स्कॅन करा.");
+        return;
+      }
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("qrReader");
+        }
+        if (isScannerRunning) return;
+
+        const config = {
+          fps: 12,
+          qrbox: { width: 250, height: 130 },
+          rememberLastUsedCamera: true
+        };
+
+        try {
+          await html5QrCode.start(
+            { facingMode: { exact: "environment" } },
+            config,
+            handleScannedCode,
+            () => {}
+          );
+        } catch (e1) {
+          // Fallback to any available camera (e.g., front camera or default device)
+          const cameras = await Html5Qrcode.getCameras();
+          if (!cameras || !cameras.length) throw e1;
+          const backCam = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
+          await html5QrCode.start(backCam.id, config, handleScannedCode, () => {});
+        }
+        isScannerRunning = true;
+      } catch (err) {
+        const errName = (err && (err.name || err)) ? String(err.name || err) : "";
+        let reason = "कॅमेरा उघडता आला नाही. ब्राउझर सेटिंग्जमध्ये Camera परवानगी <strong>Allow</strong> करा.";
+        if (/NotAllowedError|Permission/i.test(errName)) {
+          reason = "कॅमेरा परवानगी नाकारली गेली आहे (Permission Denied). ब्राउझरच्या Site Settings मध्ये Camera Allow करा.";
+        } else if (/NotFoundError|DevicesNotFound/i.test(errName)) {
+          reason = "या डिव्हाइसवर कॅमेरा सापडला नाही.";
+        } else if (/NotReadableError|TrackStartError/i.test(errName)) {
+          reason = "कॅमेरा दुसऱ्या ॲपमध्ये सुरू आहे. ते ॲप बंद करून पुन्हा प्रयत्न करा.";
+        }
+        showScannerFallback(reason);
+        showToast("कॅमेरा उघडता आला नाही. परवानगी तपासा.");
+      }
+    }
+
+    async function closeBarcodeScanner() {
+      const modal = document.getElementById("scannerModal");
+      modal.classList.remove("open");
+
+      if (html5QrCode && isScannerRunning) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (e) {}
+        isScannerRunning = false;
+      }
+      document.getElementById("qrReader").innerHTML = "";
+    }
+
+    function clearStockSearchAndRescan() {
+      document.getElementById("stockSearchInput").value = "";
+      renderStock();
+      showToast("सर्च क्लिअर केले.");
+    }
+
+    // Init
+    (function init() {
+      try {
+        const cached = localStorage.getItem(KEY_DATA);
+        records = cached ? JSON.parse(cached) : [...DEFAULT_DATA];
+
+        const cachedStock = localStorage.getItem(KEY_STOCK);
+        stockData = cachedStock ? JSON.parse(cachedStock) : DEFAULT_STOCK;
+
+        const cachedSale = localStorage.getItem(KEY_SALE);
+        saleRecords = cachedSale ? JSON.parse(cachedSale) : [...DEFAULT_SALE];
+
+        const cachedCompany = localStorage.getItem(KEY_COMPANY);
+        companyInfo = cachedCompany ? JSON.parse(cachedCompany) : { name: "", year: "" };
+
+        const lt = localStorage.getItem(KEY_TIME);
+        if (lt) document.getElementById("syncTime").textContent = "शेवटचे अपडेट: " + lt;
+      } catch (e) {
+        records = [...DEFAULT_DATA];
+        stockData = DEFAULT_STOCK;
+        saleRecords = [...DEFAULT_SALE];
+      }
+      renderCompanyInfo();
+      syncSaleDateInputsFromData(true);
+      renderCards();
+      renderStock();
+      renderSales();
+
+      if (localStorage.getItem(KEY_URL)) {
+        syncNow(true);
+      }
+    })();
+  </script>
+</body>
+</html>
